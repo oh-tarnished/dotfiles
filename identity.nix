@@ -4,6 +4,7 @@
 {
   gitName = "oh-tarnished";
   gitEmail = "104291599+oh-tarnished@users.noreply.github.com";
-  timeZone = "Asia/Kolkata";
+  # macOS only knows India's time zone by its old name (not "Asia/Kolkata").
+  timeZone = "Asia/Calcutta";
   loginWindowText = "Culture should not exist only for those who can afford it";
 }

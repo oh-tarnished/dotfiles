@@ -48,7 +48,7 @@ echo "Git"
 check "user.name set" test -n "$(git config --get user.name)"
 check "pull.rebase true" test "$(git config --get pull.rebase)" = true
 check "push.autoSetupRemote true" test "$(git config --get push.autoSetupRemote)" = true
-check "delta is the pager" sh -c 'git config --get core.pager | grep -q delta'
+check "delta is the diff pager" sh -c 'git config --get pager.diff | grep -q delta'
 
 if [ "$(uname -s)" = Darwin ]; then
   echo "macOS settings"

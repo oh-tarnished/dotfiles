@@ -25,7 +25,7 @@ jobs:
     name: Lint · shell scripts
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Syntax
         run: |
           for f in bootstrap.sh scripts/*.sh config/claude/usage-cap/*.sh; do bash -n "$f"; done
@@ -37,7 +37,7 @@ jobs:
     name: Lint · Nix
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Nix
         run: |
           eval "$NIX_INSTALL"
@@ -55,7 +55,7 @@ jobs:
     name: Lint · config files
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: JSON
         run: |
           for f in config/claude/*.json config/vscode/settings.json config/zed/settings.json config/macos/*.json; do
@@ -86,7 +86,7 @@ jobs:
           - { name: "Linux arm64", attr: "homeConfigurations.aarch64-linux.activationPackage" }
           - { name: "Linux arm64 desktop", attr: "homeConfigurations.aarch64-linux-desktop.activationPackage" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Nix
         run: |
           eval "$NIX_INSTALL"
@@ -107,7 +107,7 @@ jobs:
           - { arch: x86_64, variant: "-desktop", runner: ubuntu-24.04 }
           - { arch: aarch64, variant: "-desktop", runner: ubuntu-24.04-arm }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Nix
         run: |
           eval "$NIX_INSTALL"
@@ -120,7 +120,7 @@ jobs:
     needs: [lint-shell, lint-nix, lint-config, eval]
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Nix
         run: |
           eval "$NIX_INSTALL"
@@ -147,7 +147,7 @@ jobs:
       DOTFILES_SKIP_DOCKER: "1"
       DOTFILES_SKIP_CLAUDE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: bootstrap.sh
         run: ./bootstrap.sh
       - name: Check the result
@@ -165,7 +165,7 @@ jobs:
       # The 36 apps are not installed in CI: slow, and they need a real user.
       DOTFILES_SKIP_BREW: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: bootstrap.sh
         run: ./bootstrap.sh
       - name: Check the result
@@ -179,7 +179,7 @@ jobs:
     needs: [lint-shell]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: |
           bash scripts/gpu-setup.sh
           test ! -e "$HOME/.config/dotfiles/nvidia.env"
