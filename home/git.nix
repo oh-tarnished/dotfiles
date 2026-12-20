@@ -22,6 +22,9 @@
         name = identity.gitName;
         email = identity.gitEmail;
       };
+      # Commit signing is switched on by scripts/ssh-setup.sh, which writes
+      # this file once the machine has an SSH key. Until then it is ignored.
+      include.path = "~/.config/git/signing.inc";
       push.autoSetupRemote = true;
       pull.rebase = true;
     };

@@ -48,6 +48,9 @@
 
   networking.applicationFirewall.enable = true;
 
+  # Approve sudo with Touch ID instead of typing the password.
+  security.pam.services.sudo_local.touchIdAuth = true;
+
   # Display sleep: 60 min on battery, 120 min on power. High Power mode on
   # power, on Macs that have it.
   system.activationScripts.postActivation.text = ''

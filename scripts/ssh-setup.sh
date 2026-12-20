@@ -43,7 +43,7 @@ fi
 
 if ask "Sign in to GitHub and add this key to your account?"; then
   if ! gh auth status -h github.com > /dev/null 2>&1; then
-    gh auth login -h github.com -p ssh --skip-ssh-key -s admin:public_key -w < /dev/tty
+    gh auth login -h github.com -p ssh --skip-ssh-key -s admin:public_key,admin:ssh_signing_key -w < /dev/tty
   fi
   gh config set git_protocol ssh -h github.com
   gh alias set co 'pr checkout' --clobber > /dev/null 2>&1 || true
@@ -56,6 +56,31 @@ if ask "Sign in to GitHub and add this key to your account?"; then
     else
       cat /tmp/gh-ssh-key.err >&2
     fi
+  fi
+  rm -f /tmp/gh-ssh-key.err
+
+  # Sign commits with the same key, so GitHub shows them as "Verified".
+  if gh ssh-key add "$key.pub" --type signing -t "$label (signing)" 2> /tmp/gh-ssh-key.err \
+    || grep -qi 'already' /tmp/gh-ssh-key.err; then
+    email="$(git config --get user.email || true)"
+    mkdir -p "$HOME/.config/git"
+    printf '%s %s\n' "$email" "$(cut -d' ' -f1,2 "$key.pub")" > "$HOME/.config/git/allowed_signers"
+    cat > "$HOME/.config/git/signing.inc" << EOF
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	allowedSignersFile = $HOME/.config/git/allowed_signers
+[user]
+	signingkey = $key.pub
+[commit]
+	gpgsign = true
+[tag]
+	gpgsign = true
+EOF
+    echo "Commit signing is on."
+  else
+    echo "Could not add the signing key (run: gh auth refresh -h github.com -s admin:ssh_signing_key, then dot ssh):"
+    cat /tmp/gh-ssh-key.err >&2
   fi
   rm -f /tmp/gh-ssh-key.err
 

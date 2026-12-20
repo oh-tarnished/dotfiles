@@ -1,5 +1,7 @@
 # dotfiles
 
+[![CI](https://github.com/oh-tarnished/dotfiles/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oh-tarnished/dotfiles/actions/workflows/ci.yml)
+
 One repo that rebuilds my machine — tools, shell, apps, Dock, wallpaper and
 system settings — on a freshly wiped Mac or any Linux machine.
 
@@ -20,17 +22,33 @@ bash <(curl -fsSL https://raw.githubusercontent.com/oh-tarnished/dotfiles/main/b
 ```
 
 No SSH key or GitHub login is needed: the repo is public and is cloned over
-HTTPS. The script works out the operating system and CPU by itself, then:
+HTTPS. The script works out the operating system and CPU by itself and shows
+each step as it goes: a spinner with a timer for quiet steps, a live tree of
+what is being downloaded and built, and a summary at the end.
 
-1. installs Apple's Command Line Tools (macOS) or `curl` (Linux) if missing
-2. installs Nix
-3. clones this repo to `~/.dotfiles`
-4. applies the configuration (see the table below)
-5. installs VS Code extensions, Claude Code plugins and MCP servers
-6. offers to create an SSH key and add it to GitHub
+```mermaid
+flowchart TD
+    start(["bash &lt;(curl -fsSL https://setup.oh-tarnished.dev)"]) --> detect["1 · Check the machine<br/>OS, CPU, desktop or not"]
+    detect --> prereq["2 · Prerequisites<br/>Command Line Tools or curl"]
+    prereq --> nix["3 · Install Nix"]
+    nix --> repo["4 · Clone this repo to ~/.dotfiles"]
+    repo --> which{"macOS or Linux?"}
+    which -- macOS --> brew["5 · Install Homebrew"]
+    which -- Linux --> gpu["5 · Graphics drivers<br/>NVIDIA, AMD, Intel"]
+    brew --> build["6 · Build the configuration<br/>download every package"]
+    gpu --> build
+    build --> apply{"7 · Apply"}
+    apply -- macOS --> darwin["nix-darwin<br/>settings, Dock, apps, home folder"]
+    apply -- Linux --> hm["home-manager<br/>home folder, zsh, Docker Engine"]
+    darwin --> extras["8 · VS Code extensions<br/>Claude Code plugins"]
+    hm --> extras
+    extras --> ssh["9 · SSH key<br/>create it, add it to GitHub, sign commits"]
+    ssh --> done(["Done: open a new terminal"])
+```
 
 It is safe to run again at any time. Files it would replace are kept with a
-`.pre-nix` ending.
+`.pre-nix` ending. The full log of the last run is in
+`~/.cache/dotfiles/bootstrap.log`. Set `DOTFILES_PLAIN=1` for plain output.
 
 | Machine | Supported | What applies the configuration |
 | --- | --- | --- |
@@ -51,6 +69,29 @@ It is safe to run again at any time. Files it would replace are kept with a
 | `dot work` | install Homebrew packages from private taps (macOS, needs SSH) |
 | `dot cd` | go to the checkout |
 
+## What the terminal gives you
+
+| Key or command | What it does |
+| --- | --- |
+| Tab | completion as a fuzzy picker with previews (fzf-tab) |
+| Ctrl-R | searchable history with folder, time and exit code (atuin) |
+| Ctrl-T, Alt-C | pick a file / jump to a folder (fzf with fd and bat) |
+| `cd` | learns your folders: `cd dot` jumps to the best match (zoxide) |
+| `ls`, `ll`, `cat` | eza with icons and git status; bat with syntax colours |
+| `y` | file manager; you stay in the folder you end in (yazi) |
+| `lg` | git in a full-screen view, diffs through delta; `|` for side-by-side (lazygit) |
+| `git diff`, `git log -p` | syntax-coloured diffs with line numbers (delta) |
+| `man` | coloured man pages (bat) |
+| `tldr <command>` | short examples instead of a man page |
+| `sudo` on a Mac | approve with Touch ID |
+
+One theme, Catppuccin Mocha, is used by all of them and by Ghostty and the
+install script. Change `flavor` in `home/theme.nix` (and the `theme` line in
+`config/ghostty/config`) to switch.
+
+Commits are signed with your SSH key once `dot ssh` has run, so GitHub shows
+them as Verified.
+
 ## Where things are
 
 | I want to change… | Edit |
@@ -64,6 +105,7 @@ It is safe to run again at any time. Files it would replace are kept with a
 | wallpaper | `assets/wallpaper.jpg` |
 | Linux (GNOME) dock and desktop settings | `home/desktop.nix` |
 | zsh: aliases, plugins, history | `home/shell.nix` |
+| colour theme of every terminal tool | `home/theme.nix` |
 | Ghostty | `config/ghostty/config` |
 | Linux graphics drivers | `scripts/gpu-setup.sh` |
 | zsh functions | `config/zsh/functions.zsh` |
@@ -95,6 +137,20 @@ just run `dot apply` again.
 ## Checks (CI)
 
 Every push runs `.github/workflows/ci.yml`:
+
+```mermaid
+flowchart LR
+    push(["push or pull request"]) --> lint["Lint<br/>shell · Nix · config"]
+    push --> eval["Evaluate<br/>7 configurations"]
+    lint --> build["Build<br/>Linux x86-64 · Linux ARM64 · macOS"]
+    eval --> build
+    lint --> install["Install<br/>run bootstrap.sh, check, run again"]
+    eval --> install
+    lint --> gpu["GPU script<br/>no-GPU machine"]
+    build --> ok(["CI passed"])
+    install --> ok
+    gpu --> ok
+```
 
 | Job | What it proves |
 | --- | --- |
@@ -151,6 +207,30 @@ Reference: <https://developers.cloudflare.com/rules/url-forwarding/single-redire
 
 ## How it fits together
 
+```mermaid
+flowchart TD
+    flake["flake.nix<br/>picks the configuration for this OS and CPU"]
+    id["identity.nix<br/>git name, email, time zone"] --> flake
+    flake --> mac["macOS<br/>darwinConfigurations.aarch64-darwin"]
+    flake --> linux["Linux<br/>homeConfigurations.&lt;cpu&gt;-linux[-desktop]"]
+
+    mac --> darwin["darwin/<br/>system settings · Dock · Touch ID sudo"]
+    mac --> brewfile["darwin/Brewfile<br/>Mac apps"]
+    mac --> home
+    linux --> home
+
+    home["home/<br/>shared by both systems"]
+    home --> pkgs["packages.nix<br/>command-line tools · Linux desktop apps"]
+    home --> shell["shell.nix<br/>zsh · plugins · aliases · fzf · atuin"]
+    home --> theme["theme.nix<br/>one colour theme everywhere"]
+    home --> git["git.nix · ssh.nix"]
+    home --> desktop["desktop.nix<br/>wallpaper · Ghostty · GNOME dock"]
+    home --> apps["apps.nix<br/>VS Code · Zed · Claude settings"]
+
+    config["config/<br/>plain config files"] -.read by.-> home
+    config -.read by.-> darwin
+```
+
 ```
 bootstrap.sh         the one script: installs Nix, clones, applies
 flake.nix            entry point; picks the configuration for this OS and CPU
@@ -158,8 +238,9 @@ identity.nix         git name/email, time zone
 home/                everything in the home folder, shared by macOS and Linux
 darwin/              macOS only: system settings, Dock, Homebrew
 config/              plain config files the Nix modules read
-scripts/             SSH key, Claude and dev-tool setup
+scripts/             SSH key, graphics drivers, Claude and dev-tool setup
 assets/              wallpaper, keyboard layout, Raycast export
+.github/             CI workflow and the post-install checks
 ```
 
 The login name is read from the machine when the configuration is built (that
