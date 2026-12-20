@@ -11,6 +11,11 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # One colour theme for every terminal tool.
+    catppuccin = {
+      url = "github:catppuccin/nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -18,6 +23,7 @@
       nixpkgs,
       nix-darwin,
       home-manager,
+      catppuccin,
       ...
     }:
     let
@@ -99,6 +105,7 @@
                 useGlobalPkgs = true;
                 useUserPackages = true;
                 backupFileExtension = "pre-nix";
+                sharedModules = [ catppuccin.homeModules.catppuccin ];
                 extraSpecialArgs = argsFor system true;
                 users.${username} = import ./home;
               };
@@ -116,7 +123,10 @@
             config.nvidia.acceptLicense = true;
           };
           extraSpecialArgs = argsFor system desktop;
-          modules = [ ./home ];
+          modules = [
+            ./home
+            catppuccin.homeModules.catppuccin
+          ];
         };
     in
     {

@@ -8,6 +8,7 @@
   imports = [
     ./packages.nix
     ./shell.nix
+    ./theme.nix
     ./git.nix
     ./ssh.nix
     ./apps.nix

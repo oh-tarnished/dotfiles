@@ -6,7 +6,7 @@ command_timeout = 500
 
 # Format: [ user dir branch git_state git_status python node go rust docker aws duration ]$
 # Everything inside the brackets. Tools/langs only show when in a relevant project.
-format = '\[ $username$directory$git_branch$git_state$git_status$python$nodejs$golang$rust$docker_context$gcloud$cmd_duration\] '
+format = '\[ $username$directory$git_branch$git_state$git_status$python$nodejs$golang$rust$docker_context$gcloud$kubernetes$nix_shell$cmd_duration\] '
 
 # ── Username ─────────────────────────────────────────────────────────────────
 # Always shown, minimal — just "user "
@@ -136,6 +136,20 @@ detect_files = [
 format = '[gcp:$account ]($style)'
 style = 'bold blue'
 detect_env_vars = ['CLOUDSDK_CORE_PROJECT', 'GOOGLE_CLOUD_PROJECT']
+
+# ── Kubernetes (only in folders that look like Kubernetes work) ──────────────
+[kubernetes]
+disabled = false
+format = '[k8s:$context ]($style)'
+style = 'bold cyan'
+detect_files = ['Chart.yaml', 'kustomization.yaml', 'helmfile.yaml', 'skaffold.yaml']
+detect_folders = ['k8s', 'kubernetes', 'helm', 'charts']
+
+# ── Nix shell (inside "nix develop" / "nix shell" / direnv) ──────────────────
+[nix_shell]
+format = '[nix:$name ]($style)'
+style = 'bold blue'
+heuristic = true
 
 # ── Command Duration ─────────────────────────────────────────────────────────
 # Only shows for commands that took >2s

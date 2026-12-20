@@ -14,8 +14,8 @@ PATH="$HOME/.nix-profile/bin:/etc/profiles/per-user/$user/bin:/run/current-syste
 export PATH
 
 echo "Files"
-check "~/.zshrc is managed" test -L "$HOME/.zshrc"
-check "~/.ssh/config exists" test -e "$HOME/.ssh/config"
+check "zshrc is managed" test -L "$HOME/.zshrc"
+check "SSH config exists" test -e "$HOME/.ssh/config"
 check "git config exists" test -e "$HOME/.config/git/config"
 check "starship config exists" test -e "$HOME/.config/starship.toml"
 check "Claude settings copied" test -s "$HOME/.claude/settings.json"
@@ -42,6 +42,17 @@ check "function: dot" zsh -ic 'whence dot'
 check "function: grelease" zsh -ic 'whence grelease'
 check "function: devclean" zsh -ic 'whence devclean'
 check "starship prompt" zsh -ic '[[ -n $STARSHIP_SHELL ]]'
+check "fzf-tab loaded" zsh -ic 'whence fzf-tab-complete'
+check "Ctrl-R is atuin" zsh -ic 'bindkey "^R" | grep -q atuin'
+check "function: y (yazi)" zsh -ic 'whence y'
+check "man pages use bat" zsh -ic '[[ $MANPAGER == *bat* ]]'
+
+echo "Theme"
+check "bat" sh -c 'grep -qi catppuccin "$HOME/.config/bat/config"'
+check "btop" sh -c 'grep -qi catppuccin "$HOME/.config/btop/btop.conf"'
+check "fzf" zsh -ic '[[ $FZF_DEFAULT_OPTS_FILE == *catppuccin* ]]'
+check "delta" sh -c 'git config --get delta.features | grep -qi catppuccin'
+check "lazygit" sh -c 'ls "$HOME/.config/lazygit/config.yml" "$HOME/Library/Application Support/lazygit/config.yml" 2>/dev/null | grep -q .'
 check "EDITOR is vim" zsh -ic '[[ $EDITOR == vim ]]'
 
 echo "Git"
@@ -62,6 +73,8 @@ if [ "$(uname -s)" = Darwin ]; then
   check "Spotlight Cmd+Space off" sh -c 'defaults export com.apple.symbolichotkeys - | plutil -extract AppleSymbolicHotKeys.64.enabled raw - | grep -q false'
   check "wallpaper file in place" test -e "$HOME/Pictures/Wallpapers/wallpaper.jpg"
   check "Ghostty config in place" test -e "$HOME/.config/ghostty/config"
+  check "Ghostty theme set" grep -q '^theme = ' "$HOME/.config/ghostty/config"
+  check "Touch ID for sudo" grep -q pam_tid /etc/pam.d/sudo_local
   check "darwin-rebuild installed" test -x /run/current-system/sw/bin/darwin-rebuild
 fi
 

@@ -1,8 +1,11 @@
 # Ghostty settings. Reference: https://ghostty.org/docs/config/reference
-# The old machine ran Ghostty with no settings at all, so everything below is
-# commented out and Ghostty uses its defaults. To see the theme names, run:
-#   ghostty +list-themes
-#
-# theme = dark:GitHub Dark Default,light:GitHub Light Default
-# font-family = JetBrains Mono
-# font-size = 13
+# List the built-in themes with: ghostty +list-themes
+
+# Same theme as the command-line tools (home/theme.nix).
+theme = Catppuccin Mocha
+
+window-padding-x = 8
+window-padding-y = 6
+mouse-hide-while-typing = true
+copy-on-select = clipboard
+shell-integration-features = cursor,sudo,title
