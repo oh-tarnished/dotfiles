@@ -1,0 +1,22 @@
+{
+  "scm.defaultViewMode": "tree",
+  "workbench.startupEditor": "none",
+  "git.enableSmartCommit": true,
+  "workbench.iconTheme": "vscode-icons",
+  "git.confirmSync": false,
+  "python.analysis.typeCheckingMode": "strict",
+  "chat.viewSessions.orientation": "stacked",
+  "claudeCode.preferredLocation": "panel",
+  "accessibility.signalOptions.volume": 0,
+  "chat.mcp.gallery.enabled": true,
+  "files.associations": {
+    "*.just": "just"
+  },
+  "editor.wordWrap": "on",
+  "workbench.sideBar.location": "left",
+  "svelte.enable-ts-plugin": true,
+  "go.toolsManagement.autoUpdate": true,
+  "git.ignoreRebaseWarning": true,
+  "editor.accessibilitySupport": "off",
+  "claudeCode.hideOnboarding": true
+}

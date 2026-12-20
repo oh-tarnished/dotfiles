@@ -1,0 +1,3 @@
+# Grouping every "programs.x" under one "programs = { ... }" block would make
+# the modules harder to read, so that suggestion is off.
+disabled = ["repeated_keys"]

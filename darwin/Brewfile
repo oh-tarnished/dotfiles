@@ -1,0 +1,53 @@
+# macOS apps (casks) and the few command-line tools that are not in nixpkgs.
+# Everything cross-platform is in home/packages.nix.
+# Applied by nix-darwin on every "dot apply". Same format as "brew bundle".
+# Only what is in regular use is listed.
+
+# --- Taps -------------------------------------------------------------------
+tap "anthropics/tap"
+tap "oh-tarnished/tap", trusted: true
+tap "the-protobuf-project/tap", trusted: true
+
+# --- Formulae ---------------------------------------------------------------
+brew "the-protobuf-project/tap/librarian", trusted: true
+brew "the-protobuf-project/tap/protoc-gen-go-gapic", trusted: true
+brew "the-protobuf-project/tap/protoc-gen-typescript-gapic", trusted: true
+
+# --- Apps -------------------------------------------------------------------
+cask "anthropics/tap/ant", trusted: true
+cask "arc"
+cask "claude"
+cask "claude-code"
+cask "codex"
+cask "docker-desktop"
+cask "oh-tarnished/tap/finfo", trusted: true
+cask "font-jetbrains-mono"
+cask "font-symbols-only-nerd-font"
+cask "oh-tarnished/tap/generateql", trusted: true
+cask "ghostty"
+cask "notchnook"
+cask "notion-calendar"
+cask "obsidian"
+cask "raycast"
+cask "readdle-spark"
+cask "spotify"
+cask "thebrowsercompany-dia"
+cask "visual-studio-code"
+cask "vlc"
+cask "whatsapp"
+cask "nordvpn"
+cask "wispr-flow"
+cask "sony-ps-remote-play"
+
+# --- The Protobuf Project tools ----------------------------------------------
+cask "the-protobuf-project/tap/buffers", trusted: true
+cask "the-protobuf-project/tap/gnostic", trusted: true
+cask "the-protobuf-project/tap/kiln", trusted: true
+cask "the-protobuf-project/tap/protoc-gen-cache", trusted: true
+cask "the-protobuf-project/tap/protoc-gen-mcp", trusted: true
+cask "the-protobuf-project/tap/protoc-gen-openapi-solo", trusted: true
+cask "the-protobuf-project/tap/protoc-gen-orm", trusted: true
+cask "the-protobuf-project/tap/protoc-gen-protorm", trusted: true
+cask "the-protobuf-project/tap/protoc-gen-sdk", trusted: true
+cask "the-protobuf-project/tap/protoc-gen-service", trusted: true
+cask "the-protobuf-project/tap/protoc-gen-store", trusted: true

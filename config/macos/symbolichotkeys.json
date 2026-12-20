@@ -1,0 +1,105 @@
+{
+  "15": {
+    "enabled": false
+  },
+  "16": {
+    "enabled": false
+  },
+  "17": {
+    "enabled": false
+  },
+  "18": {
+    "enabled": false
+  },
+  "19": {
+    "enabled": false
+  },
+  "20": {
+    "enabled": false
+  },
+  "21": {
+    "enabled": false
+  },
+  "22": {
+    "enabled": false
+  },
+  "23": {
+    "enabled": false
+  },
+  "24": {
+    "enabled": false
+  },
+  "25": {
+    "enabled": false
+  },
+  "26": {
+    "enabled": false
+  },
+  "60": {
+    "enabled": false,
+    "value": {
+      "type": "standard",
+      "parameters": [
+        32,
+        49,
+        262144
+      ]
+    }
+  },
+  "61": {
+    "enabled": false,
+    "value": {
+      "type": "standard",
+      "parameters": [
+        32,
+        49,
+        786432
+      ]
+    }
+  },
+  "64": {
+    "enabled": false,
+    "value": {
+      "type": "standard",
+      "parameters": [
+        32,
+        49,
+        1048576
+      ]
+    }
+  },
+  "65": {
+    "enabled": false,
+    "value": {
+      "type": "standard",
+      "parameters": [
+        32,
+        49,
+        1572864
+      ]
+    }
+  },
+  "79": {
+    "enabled": true
+  },
+  "80": {
+    "enabled": true
+  },
+  "81": {
+    "enabled": true
+  },
+  "82": {
+    "enabled": true
+  },
+  "164": {
+    "enabled": false,
+    "value": {
+      "type": "standard",
+      "parameters": [
+        65535,
+        65535,
+        0
+      ]
+    }
+  }
+}
