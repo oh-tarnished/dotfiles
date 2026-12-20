@@ -1,0 +1,8 @@
+# Ghostty settings. Reference: https://ghostty.org/docs/config/reference
+# The old machine ran Ghostty with no settings at all, so everything below is
+# commented out and Ghostty uses its defaults. To see the theme names, run:
+#   ghostty +list-themes
+#
+# theme = dark:GitHub Dark Default,light:GitHub Light Default
+# font-family = JetBrains Mono
+# font-size = 13

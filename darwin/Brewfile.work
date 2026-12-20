@@ -1,0 +1,6 @@
+# Packages from private taps. They need an SSH key with access, so they are
+# not part of the automatic install. Run "dot work" after "dot ssh".
+tap "regalium-os/tap", "git@github.com:regalium-os/homebrew-tap.git", trusted: { formulae: ["bacnet-probe"] }
+tap "shokki-engineering/tap", "git@github.com:shokki-engineering/homebrew-tap.git"
+brew "regalium-os/tap/bacnet", link: false, trusted: true
+brew "shokki-engineering/tap/norn", trusted: true

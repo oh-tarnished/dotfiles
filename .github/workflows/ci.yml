@@ -1,0 +1,196 @@
+name: CI
+
+on:
+  push:
+    branches: [main, nix]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The flake reads the user from the environment (see flake.nix).
+  DOTFILES_USER: runner
+  NIX_CONFIG: "experimental-features = nix-command flakes"
+  NIX_INSTALL: "curl --proto '=https' --tlsv1.2 -fsSL https://install.determinate.systems/nix | sh -s -- install --no-confirm"
+
+jobs:
+  # ------------------------------------------------------------------ lint
+  lint-shell:
+    name: Lint · shell scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax
+        run: |
+          for f in bootstrap.sh scripts/*.sh config/claude/usage-cap/*.sh; do bash -n "$f"; done
+          zsh -n config/zsh/functions.zsh config/zsh/devclean.zsh || { sudo apt-get install -y -qq zsh && zsh -n config/zsh/functions.zsh config/zsh/devclean.zsh; }
+      - name: ShellCheck
+        run: shellcheck bootstrap.sh scripts/*.sh
+
+  lint-nix:
+    name: Lint · Nix
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Nix
+        run: |
+          eval "$NIX_INSTALL"
+          echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
+      - name: Format
+        run: git ls-files '*.nix' | xargs nix run --inputs-from . nixpkgs#nixfmt -- --check
+      - name: Statix (bad patterns)
+        run: nix run --inputs-from . nixpkgs#statix -- check .
+      - name: Deadnix (unused code)
+        run: nix run --inputs-from . nixpkgs#deadnix -- --fail .
+      - name: Lock file is up to date
+        run: nix flake lock --no-update-lock-file
+
+  lint-config:
+    name: Lint · config files
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: JSON
+        run: |
+          for f in config/claude/*.json config/vscode/settings.json config/zed/settings.json config/macos/*.json; do
+            jq empty "$f" || { echo "::error file=$f::invalid JSON"; exit 1; }
+          done
+      - name: TOML
+        run: python3 -c 'import tomllib,sys; tomllib.load(open("config/starship.toml","rb"))'
+      - name: No secrets
+        run: |
+          if git grep -nIE '(ghp_|gho_|github_pat_|sk-ant-|rca_|xox[bp]-|AKIA)[A-Za-z0-9_-]{16,}|BEGIN [A-Z ]*PRIVATE KEY' -- . ':!.github'; then
+            echo "::error::something that looks like a secret is in the repo"; exit 1
+          fi
+
+  # ------------------------------------------------------------- evaluate
+  # Fast: checks that every configuration is valid Nix, without building.
+  eval:
+    name: Evaluate · ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "macOS arm64", attr: "darwinConfigurations.aarch64-darwin.system" }
+          - { name: "macOS arm64, no Homebrew", attr: "darwinConfigurations.aarch64-darwin.system", env: "DOTFILES_SKIP_BREW=1" }
+          - { name: "Linux x86-64", attr: "homeConfigurations.x86_64-linux.activationPackage" }
+          - { name: "Linux x86-64 desktop", attr: "homeConfigurations.x86_64-linux-desktop.activationPackage" }
+          - { name: "Linux x86-64 desktop, NVIDIA", attr: "homeConfigurations.x86_64-linux-desktop.activationPackage", env: "DOTFILES_NVIDIA_VERSION=580.95.05 DOTFILES_NVIDIA_SHA256=sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }
+          - { name: "Linux arm64", attr: "homeConfigurations.aarch64-linux.activationPackage" }
+          - { name: "Linux arm64 desktop", attr: "homeConfigurations.aarch64-linux-desktop.activationPackage" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Nix
+        run: |
+          eval "$NIX_INSTALL"
+          echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
+      - name: Evaluate
+        run: env ${{ matrix.env }} nix eval --impure --raw ".#${{ matrix.attr }}.drvPath"
+
+  # ---------------------------------------------------------------- build
+  # Builds (downloads) every package, so a broken or missing one is caught.
+  build-linux:
+    name: Build · Linux ${{ matrix.arch }}${{ matrix.variant }}
+    needs: [lint-shell, lint-nix, lint-config, eval]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, variant: "-desktop", runner: ubuntu-24.04 }
+          - { arch: aarch64, variant: "-desktop", runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Nix
+        run: |
+          eval "$NIX_INSTALL"
+          echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
+      - name: Build
+        run: nix build --impure --no-link --print-out-paths ".#homeConfigurations.${{ matrix.arch }}-linux${{ matrix.variant }}.activationPackage"
+
+  build-macos:
+    name: Build · macOS arm64
+    needs: [lint-shell, lint-nix, lint-config, eval]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Nix
+        run: |
+          eval "$NIX_INSTALL"
+          echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
+      - name: Build
+        run: nix build --impure --no-link --print-out-paths ".#darwinConfigurations.aarch64-darwin.system"
+
+  # ----------------------------------------------------------- end to end
+  # Runs bootstrap.sh the way a person would on a new machine, then checks
+  # the result, then runs it again to prove a second run is harmless.
+  e2e-linux:
+    name: Install · Linux ${{ matrix.arch }}
+    needs: [lint-shell, lint-nix, lint-config, eval]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    env:
+      DOTFILES_DESKTOP: "0"
+      DOTFILES_SKIP_SSH: "1"
+      DOTFILES_SKIP_DOCKER: "1"
+      DOTFILES_SKIP_CLAUDE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: bootstrap.sh
+        run: ./bootstrap.sh
+      - name: Check the result
+        run: bash .github/scripts/verify.sh
+      - name: bootstrap.sh again
+        run: ./bootstrap.sh
+
+  e2e-macos:
+    name: Install · macOS arm64
+    needs: [lint-shell, lint-nix, lint-config, eval]
+    runs-on: macos-15
+    env:
+      DOTFILES_SKIP_SSH: "1"
+      DOTFILES_SKIP_CLAUDE: "1"
+      # The 36 apps are not installed in CI: slow, and they need a real user.
+      DOTFILES_SKIP_BREW: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: bootstrap.sh
+        run: ./bootstrap.sh
+      - name: Check the result
+        run: bash .github/scripts/verify.sh
+      - name: bootstrap.sh again
+        run: ./bootstrap.sh
+
+  # GPU script on a machine with no graphics card: must detect nothing and exit cleanly.
+  gpu-script:
+    name: Script · gpu-setup (no GPU)
+    needs: [lint-shell]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          bash scripts/gpu-setup.sh
+          test ! -e "$HOME/.config/dotfiles/nvidia.env"
+
+  # One check to require in branch protection.
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [lint-shell, lint-nix, lint-config, eval, build-linux, build-macos, e2e-linux, e2e-macos, gpu-script]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo '${{ toJSON(needs) }}' | jq -e 'all(.[]; .result == "success")' > /dev/null \
+            || { echo "::error::a job failed or was cancelled"; exit 1; }

@@ -1,0 +1,13 @@
+{
+  "_comment": "User-scope MCP servers for Claude Code, added by scripts/claude-setup.sh. Only servers that work on any machine are here; see README for the ones tied to a local project.",
+  "mcpServers": {
+    "bacnet": {
+      "type": "http",
+      "url": "http://127.0.0.1:8787/mcp"
+    },
+    "norn": {
+      "type": "http",
+      "url": "http://127.0.0.1:8090/mcp"
+    }
+  }
+}
