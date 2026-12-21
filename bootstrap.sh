@@ -173,6 +173,35 @@ on_exit() {
 }
 trap on_exit EXIT
 
+# Casks in the Brewfile whose app is already in /Applications but was not
+# installed by Homebrew. Homebrew would try to take such an app over, and macOS
+# refuses that for an app that is open or protected, so they are left alone.
+unmanaged_casks() { # unmanaged_casks brew Brewfile -> names, space separated
+  local brew_bin="$1" brewfile="$2" jq_bin="" listed installed c token app missing=() out=""
+  for c in jq "/etc/profiles/per-user/$DOTFILES_USER/bin/jq" /run/current-system/sw/bin/jq "$HOME/.nix-profile/bin/jq"; do
+    if command -v "$c" > /dev/null 2>&1; then
+      jq_bin="$c"
+      break
+    fi
+  done
+  [ -n "$jq_bin" ] || return 0
+  listed="$(sed -n 's/^cask "\([^"]*\)".*/\1/p' "$brewfile")"
+  installed="$("$brew_bin" list --cask -1 2> /dev/null || true)"
+  for c in $listed; do
+    grep -qxF "${c##*/}" <<< "$installed" || missing+=("$c")
+  done
+  [ "${#missing[@]}" -gt 0 ] || return 0
+  # shellcheck disable=SC2016
+  while IFS="$(printf '\t')" read -r token app; do
+    [ -e "/Applications/${app##*/}" ] || continue
+    for c in "${missing[@]}"; do
+      [ "${c##*/}" = "$token" ] && out="$out $c"
+    done
+  done < <(HOMEBREW_NO_AUTO_UPDATE=1 "$brew_bin" info --json=v2 --cask "${missing[@]}" 2> /dev/null \
+    | "$jq_bin" -r '.casks[] | .token as $t | .artifacts[]? | .app? // empty | .[] | select(type == "string") | "\($t)\t\(.)"' 2> /dev/null)
+  printf '%s' "${out# }"
+}
+
 # Run as root: directly when we are root, otherwise through sudo.
 as_root() {
   if [ "$(id -u)" -eq 0 ]; then "$@"; elif have sudo; then sudo "$@"; else return 1; fi
@@ -413,7 +442,17 @@ if [ "$os" = darwin ]; then
     skip "Mac apps: skipped (DOTFILES_SKIP_BREW=1)"
   elif [ -z "$brew_bin" ]; then
     warn "Mac apps: Homebrew not found"
-  elif ! stream "Mac apps from darwin/Brewfile" "$brew_bin" bundle --no-upgrade --file "$DIR/darwin/Brewfile"; then
+  else
+    cask_skip="$(unmanaged_casks "$brew_bin" "$DIR/darwin/Brewfile")"
+    [ -z "$cask_skip" ] || info "already installed outside Homebrew, left alone: $cask_skip"
+    run_bundle() {
+      # Homebrew prints one line per file when macOS refuses a change; drop those.
+      HOMEBREW_BUNDLE_CASK_SKIP="$cask_skip" "$brew_bin" bundle --no-upgrade --file "$DIR/darwin/Brewfile" 2>&1 \
+        | grep --line-buffered -v ': Operation not permitted$'
+      return "${PIPESTATUS[0]}"
+    }
+  fi
+  if [ "${DOTFILES_SKIP_BREW:-0}" != 1 ] && [ -n "$brew_bin" ] && ! stream "Mac apps from darwin/Brewfile" run_bundle; then
     failed="$(grep -E '^Installing .* has failed!$' "$LOG" | sed -e 's/^Installing //' -e 's/ has failed!$//' | sort -u | tr '\n' ' ')"
     warn "these apps did not install: ${failed:-see the log}"
     info "An app that is already in /Applications and is open, or that macOS protects,"
