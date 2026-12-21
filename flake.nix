@@ -77,16 +77,12 @@
         in
         if version != "" && sha256 != "" then { inherit version sha256; } else null;
 
-      # DOTFILES_SKIP_BREW=1 leaves Homebrew alone (used by CI).
-      skipBrew = builtins.getEnv "DOTFILES_SKIP_BREW" == "1";
-
       argsFor = system: desktop: {
         inherit
           identity
           username
           desktop
           nvidia
-          skipBrew
           ;
         homeDirectory = homeFor system;
       };

@@ -79,7 +79,6 @@ jobs:
       matrix:
         include:
           - { name: "macOS arm64", attr: "darwinConfigurations.aarch64-darwin.system" }
-          - { name: "macOS arm64, no Homebrew", attr: "darwinConfigurations.aarch64-darwin.system", env: "DOTFILES_SKIP_BREW=1" }
           - { name: "Linux x86-64", attr: "homeConfigurations.x86_64-linux.activationPackage" }
           - { name: "Linux x86-64 desktop", attr: "homeConfigurations.x86_64-linux-desktop.activationPackage" }
           - { name: "Linux x86-64 desktop, NVIDIA", attr: "homeConfigurations.x86_64-linux-desktop.activationPackage", env: "DOTFILES_NVIDIA_VERSION=580.95.05 DOTFILES_NVIDIA_SHA256=sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }

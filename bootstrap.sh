@@ -12,7 +12,7 @@
 #   DOTFILES_DESKTOP=0|1     Linux: force headless/desktop (default: detected)
 #   DOTFILES_SKIP_DOCKER=1   Linux: do not install Docker Engine
 #   DOTFILES_SKIP_GPU=1      Linux: do not install graphics drivers
-#   DOTFILES_SKIP_BREW=1     macOS: do not install Homebrew or its packages
+#   DOTFILES_SKIP_BREW=1     macOS: do not install Homebrew or the Mac apps
 #   DOTFILES_SKIP_CLAUDE=1   do not install Claude Code plugins and MCP servers
 #   DOTFILES_SKIP_SSH=1      do not offer to create an SSH key
 #   DOTFILES_PLAIN=1         plain output: no colours, spinners or build viewer
@@ -399,9 +399,27 @@ if [ "$os" = darwin ]; then
     fi
   done
   stream "System settings, Dock, apps and home folder" \
-    sudo env "PATH=$PATH" "DOTFILES_USER=$DOTFILES_USER" "DOTFILES_SKIP_BREW=${DOTFILES_SKIP_BREW:-0}" \
+    sudo env "PATH=$PATH" "DOTFILES_USER=$DOTFILES_USER" \
     "$out/sw/bin/darwin-rebuild" switch --impure --flake "$DIR#$system" \
     || die "applying the configuration failed"
+
+  # Mac apps. Run after the settings are in place, and a failure here is a
+  # warning: one app that will not install must not stop everything else.
+  brew_bin="$(command -v brew || true)"
+  [ -n "$brew_bin" ] || for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    [ -x "$b" ] && brew_bin="$b" && break
+  done
+  if [ "${DOTFILES_SKIP_BREW:-0}" = 1 ]; then
+    skip "Mac apps: skipped (DOTFILES_SKIP_BREW=1)"
+  elif [ -z "$brew_bin" ]; then
+    warn "Mac apps: Homebrew not found"
+  elif ! stream "Mac apps from darwin/Brewfile" "$brew_bin" bundle --no-upgrade --file "$DIR/darwin/Brewfile"; then
+    failed="$(grep -E '^Installing .* has failed!$' "$LOG" | sed -e 's/^Installing //' -e 's/ has failed!$//' | sort -u | tr '\n' ' ')"
+    warn "these apps did not install: ${failed:-see the log}"
+    info "An app that is already in /Applications and is open, or that macOS protects,"
+    info "cannot be taken over. Quit it, allow your terminal under System Settings >"
+    info "Privacy & Security > App Management, then run: dot apply"
+  fi
 else
   # Files that are in the way are kept with a .pre-nix ending.
   stream "Home folder: shell, tools and settings" env HOME_MANAGER_BACKUP_EXT=pre-nix "$out/activate" \
