@@ -1,60 +1,51 @@
 # dotfiles
 
-[![CI](https://github.com/oh-tarnished/dotfiles/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oh-tarnished/dotfiles/actions/workflows/ci.yml)
+[![CI](https://github.com/oh-tarnished/dotfiles/actions/workflows/ci.yml/badge.svg)](https://github.com/oh-tarnished/dotfiles/actions/workflows/ci.yml)
 
-One repo that rebuilds my machine — tools, shell, apps, Dock, wallpaper and
-system settings — on a freshly wiped Mac or any Linux machine.
+One repo that rebuilds my machine on a freshly wiped Mac or any Linux machine:
+tools, shell, apps, Dock, wallpaper and system settings. It uses
+[Nix](https://nixos.org), so the whole setup is written down as code and one
+command makes the machine match it.
 
-It uses [Nix](https://nixos.org): the whole setup is written down as code, and
-one command makes the machine match it.
-
-## Install on a new machine
+## Install
 
 ```sh
 bash <(curl -fsSL https://setup.oh-tarnished.dev)
 ```
 
-That address is a redirect to `bootstrap.sh` in this repo (see "Short install
-address" below). The long form always works too:
-
-```sh
-bash <(curl -fsSL https://raw.githubusercontent.com/oh-tarnished/dotfiles/main/bootstrap.sh)
-```
-
-No SSH key or GitHub login is needed: the repo is public and is cloned over
-HTTPS. The script works out the operating system and CPU by itself and shows
-each step as it goes: a spinner with a timer for quiet steps, a live tree of
-what is being downloaded and built, and a summary at the end.
+No SSH key or GitHub login is needed. The script works out the operating system
+and CPU by itself and shows each step as it runs.
 
 ```mermaid
-flowchart TD
-    start(["bash &lt;(curl -fsSL https://setup.oh-tarnished.dev)"]) --> detect["1 · Check the machine<br/>OS, CPU, desktop or not"]
-    detect --> prereq["2 · Prerequisites<br/>Command Line Tools or curl"]
-    prereq --> nix["3 · Install Nix"]
-    nix --> repo["4 · Clone this repo to ~/.dotfiles"]
-    repo --> which{"macOS or Linux?"}
-    which -- macOS --> brew["5 · Install Homebrew"]
-    which -- Linux --> gpu["5 · Graphics drivers<br/>NVIDIA, AMD, Intel"]
-    brew --> build["6 · Build the configuration<br/>download every package"]
-    gpu --> build
-    build --> apply{"7 · Apply"}
-    apply -- macOS --> darwin["nix-darwin: settings, Dock, home folder<br/>then Homebrew: Mac apps"]
-    apply -- Linux --> hm["home-manager<br/>home folder, zsh, Docker Engine"]
-    darwin --> extras["8 · VS Code extensions<br/>Claude Code plugins"]
-    hm --> extras
-    extras --> ssh["9 · SSH key<br/>create it, add it to GitHub, sign commits"]
-    ssh --> done(["Done: open a new terminal"])
+flowchart LR
+  A["1 Check the machine"] --> B["2 Prerequisites"]
+  B --> C["3 Nix"]
+  C --> D["4 Clone to ~/.dotfiles"]
+  D --> E["5 Homebrew or graphics drivers"]
+  E --> F["6 Build"]
+  F --> G["7 Apply"]
+  G --> H["8 Editors and Claude Code"]
+  H --> I["9 SSH key"]
 ```
 
-It is safe to run again at any time. Files it would replace are kept with a
-`.pre-nix` ending. The full log of the last run is in
-`~/.cache/dotfiles/bootstrap.log`. Set `DOTFILES_PLAIN=1` for plain output.
+The nine steps of `bootstrap.sh`, in order. Step 5 installs Homebrew on a Mac
+and graphics drivers on a Linux desktop.
 
 | Machine | Supported | What applies the configuration |
 | --- | --- | --- |
-| Mac, Apple silicon | yes | nix-darwin + home-manager + Homebrew |
+| Mac, Apple silicon | yes | nix-darwin and home-manager, then Homebrew for the apps |
 | Linux, ARM64 or x86-64, any distro | yes | home-manager; Docker Engine by the script |
 | Mac, Intel | no | nixpkgs dropped Intel Macs in release 26.11 |
+
+It is safe to run again at any time.
+
+| | |
+| --- | --- |
+| Files it would replace | kept with a `.pre-nix` ending |
+| Log of the last run | `~/.cache/dotfiles/bootstrap.log` |
+| A Mac app that fails to install | reported as a warning; everything else is still applied |
+| Plain output, no colours or spinners | `DOTFILES_PLAIN=1` |
+| Skip a part | `DOTFILES_SKIP_BREW`, `_DOCKER`, `_GPU`, `_CLAUDE`, `_SSH` set to `1` |
 
 ## Daily use
 
@@ -91,6 +82,37 @@ install script. Change `flavor` in `home/theme.nix` (and the `theme` line in
 
 Commits are signed with your SSH key once `dot ssh` has run, so GitHub shows
 them as Verified.
+
+## How it fits together
+
+```mermaid
+flowchart TD
+  I["identity.nix"] --> F["flake.nix"]
+  F -- macOS --> D["darwin/"]
+  F -- Linux --> H["home/"]
+  D --> H
+  D -.-> B["darwin/Brewfile"]
+  C["config/"] -.-> H
+  C -.-> D
+```
+
+`flake.nix` picks the configuration for this operating system and CPU; macOS
+adds `darwin/` on top of the `home/` that both systems share.
+
+| Path | Job |
+| --- | --- |
+| `bootstrap.sh` | the one script: installs Nix, clones, builds, applies |
+| `flake.nix` | entry point; picks the configuration for this OS and CPU |
+| `identity.nix` | git name and email, time zone |
+| `home/` | everything in the home folder, shared by macOS and Linux |
+| `darwin/` | macOS only: system settings, Dock, Touch ID for sudo, the Brewfile |
+| `config/` | plain config files the Nix modules read |
+| `scripts/` | SSH key, graphics drivers, Claude and dev-tool setup |
+| `assets/` | wallpaper, keyboard layout, Raycast export |
+| `.github/` | CI workflow and the post-install checks |
+
+The login name is read from the machine when the configuration is built (that
+is why commands pass `--impure`), so nothing is tied to one user name or host.
 
 ## Where things are
 
@@ -132,25 +154,28 @@ On a Linux desktop the script sets up the graphics card before anything else
 
 Apps installed by Nix must use the exact NVIDIA version the system runs. The
 script reads that version and passes it to the flake, so after a driver update
-just run `dot apply` again.
+run `dot apply` again.
 
 ## Checks (CI)
 
-Every push runs `.github/workflows/ci.yml`:
+Every push runs `.github/workflows/ci.yml`.
 
 ```mermaid
 flowchart LR
-    push(["push or pull request"]) --> lint["Lint<br/>shell · Nix · config"]
-    push --> eval["Evaluate<br/>6 configurations"]
-    lint --> build["Build<br/>Linux x86-64 · Linux ARM64 · macOS"]
-    eval --> build
-    lint --> install["Install<br/>run bootstrap.sh, check, run again"]
-    eval --> install
-    lint --> gpu["GPU script<br/>no-GPU machine"]
-    build --> ok(["CI passed"])
-    install --> ok
-    gpu --> ok
+  P["push"] --> L["Lint"]
+  P --> E["Evaluate"]
+  L --> B["Build"]
+  E --> B
+  L --> N["Install"]
+  E --> N
+  L --> G["gpu-setup.sh"]
+  B --> O["CI passed"]
+  N --> O
+  G --> O
 ```
+
+Lint and Evaluate run first; Build, Install and the graphics script start only
+when both pass.
 
 | Job | What it proves |
 | --- | --- |
@@ -183,65 +208,3 @@ Secrets are never stored here. On a new machine these are still done by hand:
 - **Claude agents and skills** in `~/.claude/agents` and `~/.claude/skills`: they
   hold company material, so they are not in this public repo.
 - **Text replacements** (System Settings → Keyboard): synced by iCloud.
-
-## Short install address
-
-Goal: `bash <(curl -fsSL https://setup.oh-tarnished.dev)`
-
-`oh-tarnished.dev` is on Cloudflare, so this is one DNS record and one redirect
-rule (dashboard → the domain):
-
-1. **DNS → Records → Add record**: type `AAAA`, name `setup`, content `100::`,
-   proxy **on** (orange cloud). The address is a placeholder; the redirect
-   answers before it is ever used.
-2. **Rules → Redirect Rules → Create rule**: when *Hostname equals*
-   `setup.oh-tarnished.dev`, then *Static* redirect to
-   `https://raw.githubusercontent.com/oh-tarnished/dotfiles/main/bootstrap.sh`,
-   status `302`, "preserve query string" off.
-
-`curl -L` follows the redirect, and Cloudflare provides the HTTPS certificate
-(`.dev` domains only work over HTTPS). Because it is a redirect, the address
-always serves the newest `bootstrap.sh` on `main`; nothing to redeploy.
-
-Reference: <https://developers.cloudflare.com/rules/url-forwarding/single-redirects/>
-
-## How it fits together
-
-```mermaid
-flowchart TD
-    flake["flake.nix<br/>picks the configuration for this OS and CPU"]
-    id["identity.nix<br/>git name, email, time zone"] --> flake
-    flake --> mac["macOS<br/>darwinConfigurations.aarch64-darwin"]
-    flake --> linux["Linux<br/>homeConfigurations.&lt;cpu&gt;-linux[-desktop]"]
-
-    mac --> darwin["darwin/<br/>system settings · Dock · Touch ID sudo"]
-    mac --> brewfile["darwin/Brewfile<br/>Mac apps"]
-    mac --> home
-    linux --> home
-
-    home["home/<br/>shared by both systems"]
-    home --> pkgs["packages.nix<br/>command-line tools · Linux desktop apps"]
-    home --> shell["shell.nix<br/>zsh · plugins · aliases · fzf · atuin"]
-    home --> theme["theme.nix<br/>one colour theme everywhere"]
-    home --> git["git.nix · ssh.nix"]
-    home --> desktop["desktop.nix<br/>wallpaper · Ghostty · GNOME dock"]
-    home --> apps["apps.nix<br/>VS Code · Zed · Claude settings"]
-
-    config["config/<br/>plain config files"] -.read by.-> home
-    config -.read by.-> darwin
-```
-
-```
-bootstrap.sh         the one script: installs Nix, clones, applies
-flake.nix            entry point; picks the configuration for this OS and CPU
-identity.nix         git name/email, time zone
-home/                everything in the home folder, shared by macOS and Linux
-darwin/              macOS only: system settings, Dock, Homebrew
-config/              plain config files the Nix modules read
-scripts/             SSH key, graphics drivers, Claude and dev-tool setup
-assets/              wallpaper, keyboard layout, Raycast export
-.github/             CI workflow and the post-install checks
-```
-
-The login name is read from the machine when the configuration is built (that
-is why commands pass `--impure`), so nothing is tied to one user name or host.
