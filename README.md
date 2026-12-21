@@ -38,7 +38,7 @@ flowchart TD
     brew --> build["6 · Build the configuration<br/>download every package"]
     gpu --> build
     build --> apply{"7 · Apply"}
-    apply -- macOS --> darwin["nix-darwin<br/>settings, Dock, apps, home folder"]
+    apply -- macOS --> darwin["nix-darwin: settings, Dock, home folder<br/>then Homebrew: Mac apps"]
     apply -- Linux --> hm["home-manager<br/>home folder, zsh, Docker Engine"]
     darwin --> extras["8 · VS Code extensions<br/>Claude Code plugins"]
     hm --> extras
@@ -141,7 +141,7 @@ Every push runs `.github/workflows/ci.yml`:
 ```mermaid
 flowchart LR
     push(["push or pull request"]) --> lint["Lint<br/>shell · Nix · config"]
-    push --> eval["Evaluate<br/>7 configurations"]
+    push --> eval["Evaluate<br/>6 configurations"]
     lint --> build["Build<br/>Linux x86-64 · Linux ARM64 · macOS"]
     eval --> build
     lint --> install["Install<br/>run bootstrap.sh, check, run again"]

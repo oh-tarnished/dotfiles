@@ -3,7 +3,6 @@
   pkgs,
   username,
   identity,
-  skipBrew,
   ...
 }:
 {
@@ -33,18 +32,9 @@
     pkgs.nerd-fonts.symbols-only
   ];
 
-  # Apps and the macOS-only command-line tools: edit darwin/Brewfile.
-  # "none" means a package you remove from the Brewfile is not uninstalled
-  # for you; change to "uninstall" or "zap" to make the Brewfile the full truth.
-  homebrew = {
-    enable = !skipBrew;
-    onActivation = {
-      autoUpdate = true;
-      upgrade = false;
-      cleanup = "none";
-    };
-    extraConfig = builtins.readFile ./Brewfile;
-  };
+  # The Mac apps in darwin/Brewfile are installed by bootstrap.sh after this
+  # configuration is applied, not from here: one app that fails to install
+  # must not stop the system settings and the home folder from being applied.
 
   networking.applicationFirewall.enable = true;
 
